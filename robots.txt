@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://wezolabs.com/sitemap.xml

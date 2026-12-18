@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live demo | Wezo Access</title>
+  <meta name="description" content="Try Wezo Access in your browser: control a cursor with your head and click with a smile, raised eyebrows, an open mouth or by resting on a target.">
+  <meta name="theme-color" content="#6A4BD6">
+  <link rel="icon" href="assets/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .demo-head { padding: 2.5rem 0 1rem; }
+    .demo-head h1 { font-size: var(--step-3); max-width: 22ch; }
+    .demo-grid { display: grid; grid-template-columns: 20rem 1fr; gap: 1.5rem; padding-bottom: 3rem; }
+    @media (max-width: 920px) { .demo-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--mist); border-radius: 20px; padding: 1.25rem; }
+    .panel h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+    .cam { position: relative; border-radius: 14px; overflow: hidden; background: var(--ink); aspect-ratio: 4 / 3; margin-bottom: 1rem; }
+    .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .cam .cam-msg { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; text-align: center; padding: 1rem; font-size: 0.98rem; }
+    .field { margin-bottom: 1rem; }
+    .field label, .field legend { display: block; font-weight: 700; font-size: 0.98rem; margin-bottom: 0.35rem; }
+    .field select, .field input[type=range] { width: 100%; }
+    .field select { font: inherit; font-size: 1rem; padding: 0.5rem; border-radius: 10px; border: 2px solid var(--ink); background: #fff; }
+    .check { display: flex; gap: 0.6rem; align-items: center; font-weight: 700; font-size: 0.98rem; }
+    .check input { width: 1.3rem; height: 1.3rem; accent-color: var(--jacaranda); }
+    .meter { height: 0.6rem; border-radius: 999px; background: #fff; overflow: hidden; border: 1px solid var(--line); }
+    .meter span { display: block; height: 100%; width: 0; background: var(--jacaranda); }
+    .panel .btn { width: 100%; margin-bottom: 0.6rem; }
+    .live { font-size: 0.98rem; min-height: 3em; }
+    .arena { position: sticky; top: 5.5rem; align-self: start; height: min(34rem, 75vh); min-height: 24rem; background: var(--paper); border: 2px solid var(--ink); border-radius: 22px; overflow: hidden; }
+    input[type=range] { accent-color: var(--jacaranda); }
+    .targets { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 1rem; padding: 1.25rem; }
+    .target { border: 2px dashed var(--line); background: var(--mist); border-radius: 18px; font: 700 1.2rem var(--body); color: var(--ink-soft); cursor: pointer; }
+    .target.on { border: 3px solid var(--ink); background: var(--signal); color: var(--ink); }
+    .target.hit { background: var(--leaf); color: #fff; border-color: var(--leaf); }
+    .pointer { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 4px solid var(--jacaranda); background: rgba(106,75,214,0.18); pointer-events: none; display: none; z-index: 3; }
+    .pointer.clicking { background: var(--signal); border-color: var(--ink); }
+    .pointer svg { position: absolute; inset: -9px; width: 44px; height: 44px; transform: rotate(-90deg); }
+    .pointer circle { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 126; stroke-dashoffset: 126; }
+    .results { position: absolute; inset: 0; background: rgba(255,255,255,0.97); display: none; place-items: center; text-align: center; padding: 2rem; z-index: 4; }
+    .results.show { display: grid; }
+    .results .big { font-family: var(--display); font-size: 3rem; font-weight: 760; color: var(--jacaranda); line-height: 1; margin: 0.5rem 0; }
+    .note { font-size: 0.95rem; color: var(--ink-soft); }
+    kbd { font-family: var(--body); border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 6px; padding: 0 0.35em; }
+    .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#arena">Skip to the test area</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="Wezo Labs home">
+        <img src="assets/img/logo-mark.svg" alt="" width="36" height="36">
+        <span>Wezo</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="./#how">How it works</a>
+        <a href="privacy.html">Privacy</a>
+        <a class="btn" href="./#partner">Partner with us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="demo-head">
+      <h1>Try Wezo Access with your webcam</h1>
+      <p class="lede">Press <strong>Start camera</strong>, sit about an arm's length from the screen and look at the middle of the test area. Move your head to steer the circle and use your chosen gesture to click the yellow target. The test times eight targets.</p>
+      <p class="note">Works best in Chrome or Edge on a laptop with good light on your face. Camera images are processed only in this browser tab and are never uploaded.</p>
+    </div>
+
+    <div class="demo-grid">
+      <aside class="panel" aria-label="Controls">
+        <div class="cam">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="cam-msg" id="camMsg">Camera is off</div>
+        </div>
+        <button class="btn btn-primary" id="startBtn" type="button">Start camera</button>
+        <button class="btn" id="centerBtn" type="button" disabled>Re-centre (<kbd>C</kbd>)</button>
+        <button class="btn" id="runBtn" type="button" disabled>Start the 8-target test</button>
+
+        <div class="field">
+          <label for="gesture">Click with</label>
+          <select id="gesture">
+            <option value="smile">A smile</option>
+            <option value="brows">Raised eyebrows</option>
+            <option value="mouth">An open mouth</option>
+            <option value="none">Resting only (dwell)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gestureLevel">Gesture strength needed</label>
+          <input type="range" id="gestureLevel" min="0.2" max="0.9" step="0.05" value="0.5" aria-describedby="gestureHelp">
+          <div class="meter" aria-hidden="true"><span id="gestureMeter"></span></div>
+          <p class="note" id="gestureHelp">The bar shows your current gesture. Set the slider just below your comfortable maximum.</p>
+        </div>
+        <div class="field">
+          <label for="speed">Pointer speed</label>
+          <input type="range" id="speed" min="2" max="9" step="0.5" value="4.5">
+        </div>
+        <div class="field">
+          <label for="smooth">Steadiness</label>
+          <input type="range" id="smooth" min="0.05" max="0.6" step="0.05" value="0.25" aria-describedby="smoothHelp">
+          <p class="note" id="smoothHelp">Move left for a steadier, slower pointer.</p>
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="dwell" checked> Click by resting on a target for 1.2 seconds</label>
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="voice"> Voice commands (experimental)</label>
+          <select id="voiceLang" aria-label="Voice language">
+            <option value="sw-KE">Kiswahili (Kenya)</option>
+            <option value="en-GB">English</option>
+          </select>
+          <p class="note">Say "bonyeza" or "click", "katikati" or "centre", "anza" or "start". In this web demo, your browser's own speech service handles voice, which may send audio to your browser provider.</p>
+        </div>
+        <p class="live" id="live" role="status" aria-live="polite"></p>
+      </aside>
+
+      <section class="arena" id="arena" aria-label="Test area">
+        <div class="targets" id="targets"></div>
+        <div class="pointer" id="pointer"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" id="dwellRing"/></svg></div>
+        <div class="results" id="results" role="dialog" aria-labelledby="resTitle">
+          <div>
+            <h2 id="resTitle">Test complete</h2>
+            <div class="big" id="resTime"></div>
+            <p id="resDetail"></p>
+            <button class="btn btn-primary" id="againBtn" type="button">Run the test again</button>
+            <button class="btn" id="copyBtn" type="button">Copy results</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p style="margin:0">&copy; 2026 Wezo Labs, Nairobi, Kenya. Face tracking uses Google's open-source MediaPipe Face Landmarker (Apache 2.0).</p>
+    </div>
+  </footer>
+
+  <script type="module" src="assets/js/demo.js"></script>
+</body>
+</html>
